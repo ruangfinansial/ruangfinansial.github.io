@@ -2,7 +2,7 @@
 // Identitas cache khusus aplikasi; data IndexedDB tidak diubah.
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'rf-simple-real-' + encodeURIComponent(SCOPE.pathname) + '-';
-const CACHE = PREFIX + '1.1.0-domain-r1';
+const CACHE = PREFIX + '1.2.0-domain-r1';
 const SHELL = [
   './', './index.html', './style.css', './app.mjs',
   './engine.mjs', './storage.mjs', './migration.mjs',
