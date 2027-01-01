@@ -1,4 +1,4 @@
-// V1.2: actual cash ledger; optional recurring estimates are independent of cash.
+// V1.3: actual cash ledger, recurring estimates and separate month-end projection.
 export const MAX=999_999_999_999;
 export const id=()=>crypto.randomUUID(), clone=o=>structuredClone(o);
 export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -50,26 +50,51 @@ export function balanceBefore(s,d){return sum([...s.balanceEvents.filter(e=>e.da
 export function balance(s,d=today()){return sum([...s.balanceEvents.filter(e=>e.date<=d).map(e=>e.amount),...s.tx.filter(t=>t.date<=d).map(t=>t.kind==='income'?t.amount:-t.amount)])}
 export function monthReport(s,m){if(!monthOK(m))throw Error('Bulan tidak valid');return actuals(s,m+'-01',monthEnd(m))}
 export function categoriesFor(s,kind,m){if(!monthOK(m))throw Error('Bulan tidak valid');const start=m+'-01',end=monthEnd(m);let found=new Set(s.tx.filter(t=>t.kind===kind&&t.date>=start&&t.date<=end).map(t=>t.categoryId));return s.categories.filter(c=>c.kind===kind&&(found.has(c.id)||(c.recurring&&c.versions[0].from<=m&&version(c,m).active)))}
-// Monthly plan only: no ledger writes; null/missing amount means unknown, not zero.
-export function monthlyEstimate(s,m){
+// Shared monthly plan: same active recurring categories and whole-rupiah rounding as V1.2.
+function monthlyPlans(s,m){
  if(!monthOK(m))throw Error('Bulan tidak valid');
- const n=BigInt(days(m)), result={income:0n,expense:0n,incomeCount:0,expenseCount:0,incomeMissing:0,expenseMissing:0};
+ const n=BigInt(days(m)), plans=[];
  for(const c of s.categories){
   if(!c.recurring||c.versions[0].from>m)continue;
   const v=version(c,m);
   if(!v.active)continue;
   const k=c.kind, nominal=k==='income'?(v.estimate??null):v.limit;
-  if(nominal===null){result[k+'Missing']++;continue}
-  let amount=BigInt(nominal);
-  if(k==='expense'){
+  let amount=nominal===null?null:BigInt(nominal);
+  if(amount!==null&&k==='expense'){
    if(v.mode==='daily')amount*=n;
    else if(v.mode==='weekly')amount=(amount*n+3n)/7n;
   }
-  result[k]+=amount;result[k+'Count']++;
+  plans.push({id:c.id,kind:k,amount});
  }
- // Both known sides needed before showing the estimated cash flow.
- // Partial totals include only configured amounts; actuals remain untouched.
+ return plans;
+}
+// Monthly plan only: no ledger writes; null/missing amount means unknown, not zero.
+export function monthlyEstimate(s,m){
+ const result={income:0n,expense:0n,incomeCount:0,expenseCount:0,incomeMissing:0,expenseMissing:0};
+ for(const p of monthlyPlans(s,m)){
+  const k=p.kind;
+  if(p.amount===null){result[k+'Missing']++;continue}
+  result[k]+=p.amount;result[k+'Count']++;
+ }
  return {...result,net:result.incomeCount&&result.expenseCount?result.income-result.expense:null};
+}
+// Project only the currently running calendar month from realized cash as of the given day.
+// Every planned category consumes its own monthly estimate, never another category's.
+// Actual overruns/extra transactions are already in cash, so remaining amounts cannot be negative.
+export function monthlyProjection(s,m,asOf=today()){
+ if(!monthOK(m)||!dateOK(asOf))throw Error('Bulan atau tanggal tidak valid');
+ if(monthOf(asOf)!==m)return {balance:null,remainingIncome:null,remainingExpense:null,projected:null,reason:'outside-month'};
+ const plans=monthlyPlans(s,m),used=new Map(),start=m+'-01';
+ for(const t of s.tx)if(t.date>=start&&t.date<=asOf)used.set(t.categoryId,(used.get(t.categoryId)??0n)+BigInt(t.amount));
+ let remainingIncome=0n,remainingExpense=0n,incomeCount=0,expenseCount=0;
+ for(const p of plans){
+  if(p.amount===null)continue;
+  const diff=p.amount-(used.get(p.id)??0n),rem=diff>0n?diff:0n;
+  if(p.kind==='income'){remainingIncome+=rem;incomeCount++}
+  else{remainingExpense+=rem;expenseCount++}
+ }
+ const available=BigInt(balance(s,asOf)),ready=incomeCount>0&&expenseCount>0;
+ return {balance:available,remainingIncome,remainingExpense,projected:ready?available+remainingIncome-remainingExpense:null,reason:ready?null:'incomplete'};
 }
 export function addTx(s,input,{now=today()}={}){
  if(!dateOK(input.date)||input.date>now)throw Error('Tanggal harus valid dan tidak boleh masa depan');

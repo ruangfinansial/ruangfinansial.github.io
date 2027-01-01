@@ -11,3 +11,6 @@ html[data-theme=dark]{color-scheme:dark;--bg:#122124;--surface:#1c3031;--surface
 .estimate-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-bottom:15px;display:grid;gap:8px;min-width:0}.estimate-card h2{font-size:14px;color:var(--muted);font-weight:700}.estimate-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.estimate-split .money{font-size:15px;line-height:1.35}.estimate-card small{font-size:12px}.estimate-net{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:7px;font-size:13px}.estimate-net .money{font-size:15px;text-align:right;min-width:0}.estimate-net .neutral{color:var(--muted)}.estimate-hint{line-height:1.35}.settings-panel{padding-top:5px;padding-bottom:5px}.settings-row{min-height:48px}.bottomnav button{min-width:0}.bottomnav button span:last-child{white-space:nowrap}
 @media(max-width:365px){.bottomnav button{font-size:10px}.estimate-card{padding:12px}.estimate-split .money,.estimate-net .money{font-size:14px}}
 @media print{.estimate-card{break-inside:avoid;box-shadow:none}}
+
+/* Projected month-end cash is secondary to the unchanged actual balance. */
+.estimate-projection{padding-top:5px;border-top:0}.estimate-projection .money{font-weight:750;overflow-wrap:anywhere}
